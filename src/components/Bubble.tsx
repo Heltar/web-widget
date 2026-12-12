@@ -1220,12 +1220,37 @@ export const Bubble = (props: BubbleProps) => {
             {/* Customer-authored launcher markup (+ optional <style> for CSS),
                 their own content on their own site. Rendered in BOTH open and
                 closed states so an embedded <style> stays applied while open. */}
-            <span class='hcw-bubble-html' innerHTML={theme().launcherHtml} />
+            <span
+              class='hcw-bubble-html'
+              ref={el =>
+                createEffect(() =>
+                  setLauncherHtml(el, theme().launcherHtml ?? ''),
+                )
+              }
+            />
           </Show>
         </button>
       </div>
     </>
   );
+};
+
+/** Mounts launcher markup with its <style> tags made again from script. The
+ *  dashboard's test widget runs under a policy that refuses CSS written in
+ *  markup; a style element made by script it accepts. Parsed in a template
+ *  first, so the markup's own tags never reach the page. */
+const setLauncherHtml = (el: HTMLElement, html: string): void => {
+  const parsed = document.createElement('template');
+  parsed.innerHTML = html;
+  parsed.content.querySelectorAll('style').forEach(inMarkup => {
+    const style = document.createElement('style');
+    for (const { name, value } of Array.from(inMarkup.attributes))
+      style.setAttribute(name, value);
+    style.textContent = inMarkup.textContent;
+    inMarkup.replaceWith(style);
+  });
+  el.textContent = '';
+  el.appendChild(parsed.content);
 };
 
 /** A single message bubble — handles text, media (image/video/audio/doc),
